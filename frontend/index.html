@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RAG Chatbot</title>
+
+  <style>
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: "Inter", sans-serif;
+    }
+
+    /* 🔮 오른쪽 아래 플로팅 아이콘 */
+    #chat-button {
+      position: fixed;
+      bottom: 28px;
+      right: 32px;
+      width: 65px;
+      height: 65px;
+      border-radius: 50%;
+      background: linear-gradient(145deg, #9b4dff, #7d2cff);
+      box-shadow: 0 4px 18px rgba(125, 44, 255, 0.4);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: 0.25s;
+      z-index: 1000;
+    }
+
+    #chat-button:hover {
+      transform: scale(1.1);
+    }
+
+    #chat-button span {
+      font-size: 32px;
+      color: white;
+    }
+
+    /* 🔮 팝업 챗창 */
+    #chat-window {
+      position: fixed;
+      bottom: 110px;
+      right: 32px;
+      width: 360px;
+      height: 500px;
+
+      background: rgba(255, 255, 255, 0.75);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+
+      border-radius: 18px;
+      box-shadow: 0 4px 35px rgba(0, 0, 0, 0.25);
+      overflow: hidden;
+      display: none;
+      flex-direction: column;
+
+      animation: popup 0.25s ease-out;
+      z-index: 999;
+    }
+
+    @keyframes popup {
+      from { transform: translateY(20px); opacity: 0; }
+      to   { transform: translateY(0); opacity: 1; }
+    }
+
+    /* 챗봇 헤더 */
+    .header {
+      background: linear-gradient(145deg, #9240ff, #7d2cff);
+      color: white;
+      padding: 14px 18px;
+      font-size: 18px;
+      font-weight: 600;
+      text-align: center;
+    }
+
+    /* 메시지 영역 */
+    .messages {
+      flex: 1;
+      padding: 16px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    /* 말풍선 */
+    .msg {
+      max-width: 75%;
+      padding: 12px 16px;
+      border-radius: 14px;
+      line-height: 1.45;
+      font-size: 14px;
+      word-break: break-word;
+    }
+
+    .user-msg {
+      align-self: flex-end;
+      background: linear-gradient(145deg, #9b4dff, #7d2cff);
+      color: white;
+      border-bottom-right-radius: 4px;
+    }
+
+    .bot-msg {
+      align-self: flex-start;
+      background: #f1e6ff;
+      color: #4a2a7f;
+      border-bottom-left-radius: 4px;
+    }
+
+    /* 입력창 */
+    .input-area {
+      display: flex;
+      padding: 12px;
+      border-top: 1px solid rgba(0, 0, 0, 0.08);
+      background: rgba(255, 255, 255, 0.65);
+      backdrop-filter: blur(10px);
+    }
+
+    input {
+      flex: 1;
+      border-radius: 10px;
+      padding: 12px;
+      border: 1px solid #ccc;
+      font-size: 14px;
+    }
+
+    button {
+      margin-left: 8px;
+      padding: 12px 16px;
+      background: linear-gradient(145deg, #9b4dff, #7d2cff);
+      color: white;
+      border: none;
+      border-radius: 10px;
+      font-size: 14px;
+      cursor: pointer;
+    }
+
+    button:hover {
+      background: #6923dd;
+    }
+
+    /* 로딩 인디케이터 */
+    .loading {
+      width: 26px;
+      height: 26px;
+      border: 4px solid #ddd;
+      border-top-color: #7d2cff;
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+      margin: 0 auto;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+  </style>
+</head>
+
+<body>
+
+  <!-- 🔮 보라 마법 아이콘 -->
+  <div id="chat-button">
+    <span>🔮</span>
+  </div>
+
+  <!-- 팝업 챗봇 -->
+  <div id="chat-window">
+    <div class="header">IEUM</div>
+
+    <div class="messages" id="messages"></div>
+
+    <div class="input-area">
+      <input id="userInput" type="text" placeholder="메시지를 입력하세요..." />
+      <button onclick="sendMessage()">전송</button>
+    </div>
+  </div>
+
+  <script>
+    const chatButton = document.getElementById("chat-button");
+    const chatWindow = document.getElementById("chat-window");
+
+    chatButton.onclick = () => {
+      chatWindow.style.display =
+        chatWindow.style.display === "flex" ? "none" : "flex";
+    };
+
+    async function sendMessage() {
+      const input = document.getElementById("userInput");
+      const message = input.value.trim();
+      if (!message) return;
+
+      appendMessage(message, "user");
+      input.value = "";
+
+      const loading = document.createElement("div");
+      loading.className = "loading";
+      document.getElementById("messages").appendChild(loading);
+      scrollToBottom();
+
+      try {
+        const response = await fetch("http://localhost:8085/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ question: message }),
+        });
+
+        const data = await response.json();
+        loading.remove();
+
+        appendMessage(data.answer, "bot");
+      } catch (error) {
+        loading.remove();
+        appendMessage("서버 연결 오류가 발생했습니다.", "bot");
+      }
+
+      scrollToBottom();
+    }
+
+    function appendMessage(text, type) {
+      const msg = document.createElement("div");
+      msg.className = `msg ${type}-msg`;
+      msg.innerText = text;
+      document.getElementById("messages").appendChild(msg);
+      scrollToBottom();
+    }
+
+    function scrollToBottom() {
+      const area = document.getElementById("messages");
+      area.scrollTop = area.scrollHeight;
+    }
+  </script>
+</body>
+</html>

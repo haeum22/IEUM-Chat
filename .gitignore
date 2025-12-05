@@ -1,0 +1,10 @@
+backend/venv/
+backend/__pycache__/
+**/__pycache__/
+*.pyc
+backend/.env
+frontend/.env
+frontend/node_modules/
+*.faiss
+*.pkl
+.vscode/
